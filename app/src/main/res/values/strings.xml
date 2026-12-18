@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">NexBot</string>
+    <string name="welcome_title">Welcome to NexBot Studio</string>
+    <string name="welcome_subtitle">Create, connect, customize, and publish your Discord bots from one secure command center.</string>
+    <string name="continue_with_discord">Continue with Discord</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="discord_security_note">Discord sign-in verifies your user identity only. Your bot tokens stay encrypted on-device and are never shared with Discord login.</string>
+    <string name="terms_of_service">Terms of Service</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_bots">My Bots</string>
+    <string name="nav_ai_studio">AI Studio</string>
+    <string name="nav_account">Account</string>
+</resources>

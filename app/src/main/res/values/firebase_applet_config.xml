@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-nexbot-9c846085-9889-42b7-b7c9-bf36709a7b43</string>
+    <string name="recaptcha_site_key" translatable="false">6LdhrEouAAAAACNKuN4jlQYfRQ_6P8RGygnXlMBc</string>
+</resources>

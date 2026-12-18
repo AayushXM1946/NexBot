@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated NexBot Studio user account with optional linked Discord OAuth2 identity.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching the document path." },
+        "email": { "type": "string", "description": "Account email from cloud auth." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "photoUrl": { "type": "string", "description": "Cloud account avatar URL." },
+        "discordUserId": { "type": "string", "description": "Stable Discord user snowflake ID." },
+        "discordUsername": { "type": "string", "description": "Discord username handle." },
+        "discordGlobalName": { "type": "string", "description": "Discord global display name." },
+        "discordAvatarUrl": { "type": "string", "description": "Discord CDN avatar URL." },
+        "discordVerifiedEmail": { "type": "string", "description": "Verified Discord email if email scope authorized." },
+        "discordLinked": { "type": "boolean", "description": "Whether Discord OAuth2 is currently linked." },
+        "discordLinkedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when Discord was linked." },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"], "description": "Account status." },
+        "themePreference": { "type": "string", "enum": ["dark", "light", "system"], "description": "Preferred app theme." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp (FieldValue.serverTimestamp())." },
+        "lastLoginAt": { "type": "string", "format": "date-time", "description": "Last login timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "accountStatus", "themePreference", "createdAt", "updatedAt", "lastLoginAt"]
+    },
+    "BotInstance": {
+      "title": "BotInstance",
+      "description": "User-owned Discord bot profile and sanitized metadata. Raw bot tokens are never stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "applicationId": { "type": "string", "description": "Discord Application ID." },
+        "discordBotUserId": { "type": "string", "description": "Discord Bot User ID." },
+        "name": { "type": "string", "description": "Bot display username." },
+        "description": { "type": "string", "description": "Bot bio/description." },
+        "avatarUrl": { "type": "string", "description": "Discord CDN bot avatar URL." },
+        "tokenHint": { "type": "string", "description": "Masked token suffix (e.g. ••••ABCD) for verification display only." },
+        "prefix": { "type": "string", "description": "Fallback command prefix." },
+        "presenceStatus": { "type": "string", "enum": ["online", "idle", "dnd", "invisible"], "description": "Bot presence status." },
+        "activityType": { "type": "string", "enum": ["playing", "watching", "listening", "competing", "none"], "description": "Bot activity type." },
+        "activityText": { "type": "string", "description": "Bot status activity text." },
+        "guildCount": { "type": "integer", "description": "Verified count of guilds where bot is invited." },
+        "guildNames": { "type": "array", "description": "Bounded preview list of invited guild names (max 25)." },
+        "verificationStatus": { "type": "string", "enum": ["verified", "unverified", "token_missing", "error"], "description": "Live Discord API verification state." },
+        "lastVerifiedAt": { "type": "string", "format": "date-time", "description": "Last Discord API verification timestamp." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "applicationId", "discordBotUserId", "name", "tokenHint", "prefix", "presenceStatus", "activityType", "guildCount", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "BotModuleConfig": {
+      "title": "BotModuleConfig",
+      "description": "Configuration state for a single modular bot system (moderation, welcome, leveling, economy, tickets, giveaways).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "botId": { "type": "string", "description": "Parent bot document ID." },
+        "moduleType": { "type": "string", "enum": ["moderation", "welcome", "leveling", "economy", "tickets", "giveaways"], "description": "Module identifier." },
+        "enabled": { "type": "boolean", "description": "Whether module is enabled." },
+        "summary": { "type": "string", "description": "Short human-readable summary of module configuration." },
+        "settings": { "type": "object", "description": "Key-value configuration map for module settings (max 25 entries)." },
+        "listItems": { "type": "array", "description": "Bounded string list (blocked words, role IDs, max 30 entries)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "botId", "moduleType", "enabled", "summary", "settings", "listItems", "createdAt", "updatedAt"]
+    },
+    "BotCommand": {
+      "title": "BotCommand",
+      "description": "Custom or slash command definition saved in cloud and publishable to Discord API.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "botId": { "type": "string", "description": "Parent bot document ID." },
+        "name": { "type": "string", "description": "Lowercase slash command name (1-32 chars)." },
+        "description": { "type": "string", "description": "Command description (1-100 chars)." },
+        "commandType": { "type": "string", "enum": ["slash", "prefix", "hybrid"], "description": "Command invocation type." },
+        "enabled": { "type": "boolean", "description": "Whether command is active." },
+        "ephemeral": { "type": "boolean", "description": "Whether reply is ephemeral." },
+        "requiredPermission": { "type": "string", "enum": ["everyone", "moderator", "administrator", "owner"], "description": "Minimum permission tier." },
+        "cooldownSeconds": { "type": "integer", "description": "Cooldown in seconds." },
+        "responseText": { "type": "string", "description": "Text response template." },
+        "useEmbed": { "type": "boolean", "description": "Whether to attach a rich embed." },
+        "embedTitle": { "type": "string", "description": "Rich embed title." },
+        "embedDescription": { "type": "string", "description": "Rich embed description." },
+        "embedColorHex": { "type": "string", "description": "Hex color string (e.g. #5865F2)." },
+        "embedFooter": { "type": "string", "description": "Embed footer text." },
+        "options": { "type": "array", "description": "Slash command option definitions (max 10)." },
+        "syncedToDiscord": { "type": "boolean", "description": "Whether published to Discord application commands." },
+        "discordCommandId": { "type": "string", "description": "Registered Discord slash command ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "botId", "name", "description", "commandType", "enabled", "ephemeral", "requiredPermission", "cooldownSeconds", "responseText", "useEmbed", "embedTitle", "embedDescription", "embedColorHex", "embedFooter", "options", "syncedToDiscord", "createdAt", "updatedAt"]
+    },
+    "ConfigSnapshot": {
+      "title": "ConfigSnapshot",
+      "description": "Versioned configuration snapshot for backup and rollback.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "botId": { "type": "string", "description": "Parent bot document ID." },
+        "label": { "type": "string", "description": "Snapshot version label." },
+        "moduleCount": { "type": "integer", "description": "Number of modules captured." },
+        "commandCount": { "type": "integer", "description": "Number of commands captured." },
+        "configJson": { "type": "string", "description": "Serialized JSON export of bot config." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." }
+      },
+      "required": ["userId", "botId", "label", "moduleCount", "commandCount", "configJson", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and linked Discord identity."
+    },
+    "/users/{userId}/bots/{botId}": {
+      "schema": { "$ref": "#/entities/BotInstance" },
+      "description": "Bots owned and managed by the user."
+    },
+    "/users/{userId}/bots/{botId}/modules/{moduleId}": {
+      "schema": { "$ref": "#/entities/BotModuleConfig" },
+      "description": "Module configurations belonging to a specific bot."
+    },
+    "/users/{userId}/bots/{botId}/commands/{commandId}": {
+      "schema": { "$ref": "#/entities/BotCommand" },
+      "description": "Slash and custom commands belonging to a specific bot."
+    },
+    "/users/{userId}/bots/{botId}/snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/ConfigSnapshot" },
+      "description": "Configuration backup snapshots belonging to a specific bot."
+    }
+  }
+}

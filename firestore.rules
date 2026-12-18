@@ -1,0 +1,289 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Helpers ---
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.accountStatus in ['active', 'suspended'] &&
+             data.themePreference in ['dark', 'light', 'system'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             isValidTimestamp(data.lastLoginAt) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('discordUserId' in data) || (data.discordUserId is string && data.discordUserId.size() <= 64)) &&
+             (!('discordUsername' in data) || (data.discordUsername is string && data.discordUsername.size() <= 100)) &&
+             (!('discordGlobalName' in data) || (data.discordGlobalName is string && data.discordGlobalName.size() <= 100)) &&
+             (!('discordAvatarUrl' in data) || (data.discordAvatarUrl is string && data.discordAvatarUrl.size() <= 500)) &&
+             (!('discordVerifiedEmail' in data) || (data.discordVerifiedEmail is string && data.discordVerifiedEmail.size() <= 200)) &&
+             (!('discordLinked' in data) || data.discordLinked is bool) &&
+             (!('discordLinkedAt' in data) || isValidTimestamp(data.discordLinkedAt));
+    }
+
+    function isValidBotInstance(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.applicationId is string && data.applicationId.size() >= 1 && data.applicationId.size() <= 64 &&
+             data.discordBotUserId is string && data.discordBotUserId.size() >= 1 && data.discordBotUserId.size() <= 64 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.tokenHint is string && data.tokenHint.size() >= 1 && data.tokenHint.size() <= 32 &&
+             data.prefix is string && data.prefix.size() >= 1 && data.prefix.size() <= 10 &&
+             data.presenceStatus in ['online', 'idle', 'dnd', 'invisible'] &&
+             data.activityType in ['playing', 'watching', 'listening', 'competing', 'none'] &&
+             data.guildCount is int && data.guildCount >= 0 && data.guildCount <= 1000000 &&
+             data.verificationStatus in ['verified', 'unverified', 'token_missing', 'error'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             (!('activityText' in data) || (data.activityText is string && data.activityText.size() <= 128)) &&
+             (!('guildNames' in data) || (data.guildNames is list && data.guildNames.size() <= 25 && (data.guildNames.size() == 0 || data.guildNames[0] is string))) &&
+             (!('lastVerifiedAt' in data) || isValidTimestamp(data.lastVerifiedAt));
+    }
+
+    function isValidBotModuleConfig(data, userId, botId) {
+      return data.userId is string && data.userId == userId &&
+             data.botId is string && data.botId == botId &&
+             data.moduleType in ['moderation', 'welcome', 'leveling', 'economy', 'tickets', 'giveaways'] &&
+             data.enabled is bool &&
+             data.summary is string && data.summary.size() <= 250 &&
+             data.settings is map && data.settings.size() <= 25 &&
+             data.listItems is list && data.listItems.size() <= 30 &&
+             (data.listItems.size() == 0 || data.listItems[0] is string) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBotCommand(data, userId, botId) {
+      return data.userId is string && data.userId == userId &&
+             data.botId is string && data.botId == botId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 32 &&
+             data.name.matches('^[a-z0-9_\\-]+$') &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 100 &&
+             data.commandType in ['slash', 'prefix', 'hybrid'] &&
+             data.enabled is bool &&
+             data.ephemeral is bool &&
+             data.requiredPermission in ['everyone', 'moderator', 'administrator', 'owner'] &&
+             data.cooldownSeconds is int && data.cooldownSeconds >= 0 && data.cooldownSeconds <= 86400 &&
+             data.responseText is string && data.responseText.size() <= 2000 &&
+             data.useEmbed is bool &&
+             data.embedTitle is string && data.embedTitle.size() <= 256 &&
+             data.embedDescription is string && data.embedDescription.size() <= 2000 &&
+             data.embedColorHex is string && data.embedColorHex.size() <= 16 &&
+             data.embedFooter is string && data.embedFooter.size() <= 256 &&
+             data.options is list && data.options.size() <= 10 &&
+             (data.options.size() == 0 || data.options[0] is map) &&
+             data.syncedToDiscord is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('discordCommandId' in data) || (data.discordCommandId is string && data.discordCommandId.size() <= 64));
+    }
+
+    function isValidConfigSnapshot(data, userId, botId) {
+      return data.userId is string && data.userId == userId &&
+             data.botId is string && data.botId == botId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 100 &&
+             data.moduleCount is int && data.moduleCount >= 0 && data.moduleCount <= 100 &&
+             data.commandCount is int && data.commandCount >= 0 && data.commandCount <= 500 &&
+             data.configJson is string && data.configJson.size() >= 2 && data.configJson.size() <= 50000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'accountStatus', 'themePreference', 'createdAt', 'updatedAt', 'lastLoginAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'email', 'displayName', 'photoUrl',
+                         'discordUserId', 'discordUsername', 'discordGlobalName',
+                         'discordAvatarUrl', 'discordVerifiedEmail', 'discordLinked',
+                         'discordLinkedAt', 'accountStatus', 'themePreference',
+                         'createdAt', 'updatedAt', 'lastLoginAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'email', 'displayName', 'photoUrl',
+                         'discordUserId', 'discordUsername', 'discordGlobalName',
+                         'discordAvatarUrl', 'discordVerifiedEmail', 'discordLinked',
+                         'discordLinkedAt', 'themePreference', 'updatedAt', 'lastLoginAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /bots/{botId} {
+        allow get: if isOwner(userId) && isValidId(botId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(botId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'applicationId', 'discordBotUserId', 'name',
+                           'tokenHint', 'prefix', 'presenceStatus', 'activityType',
+                           'guildCount', 'verificationStatus', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'applicationId', 'discordBotUserId', 'name',
+                           'description', 'avatarUrl', 'tokenHint', 'prefix',
+                           'presenceStatus', 'activityType', 'activityText',
+                           'guildCount', 'guildNames', 'verificationStatus',
+                           'lastVerifiedAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBotInstance(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(botId) &&
+                         isValidBotInstance(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'description', 'avatarUrl', 'tokenHint', 'prefix',
+                           'presenceStatus', 'activityType', 'activityText',
+                           'guildCount', 'guildNames', 'verificationStatus',
+                           'lastVerifiedAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(botId);
+
+        match /modules/{moduleId} {
+          allow get: if isOwner(userId) && isValidId(botId) && isValidId(moduleId);
+          allow list: if isOwner(userId) && isValidId(botId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(botId) &&
+                           isValidId(moduleId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/bots/$(botId)) &&
+                           incoming().keys().hasAll([
+                             'userId', 'botId', 'moduleType', 'enabled',
+                             'summary', 'settings', 'listItems', 'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'botId', 'moduleType', 'enabled',
+                             'summary', 'settings', 'listItems', 'createdAt', 'updatedAt'
+                           ]) &&
+                           isValidBotModuleConfig(incoming(), userId, botId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(botId) &&
+                           isValidId(moduleId) &&
+                           isValidBotModuleConfig(incoming(), userId, botId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().botId == existing().botId &&
+                           incoming().moduleType == existing().moduleType &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'enabled', 'summary', 'settings', 'listItems', 'updatedAt'
+                           ]);
+
+          allow delete: if isOwner(userId) && isValidId(botId) && isValidId(moduleId);
+        }
+
+        match /commands/{commandId} {
+          allow get: if isOwner(userId) && isValidId(botId) && isValidId(commandId);
+          allow list: if isOwner(userId) && isValidId(botId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(botId) &&
+                           isValidId(commandId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/bots/$(botId)) &&
+                           incoming().keys().hasAll([
+                             'userId', 'botId', 'name', 'description', 'commandType',
+                             'enabled', 'ephemeral', 'requiredPermission', 'cooldownSeconds',
+                             'responseText', 'useEmbed', 'embedTitle', 'embedDescription',
+                             'embedColorHex', 'embedFooter', 'options', 'syncedToDiscord',
+                             'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'botId', 'name', 'description', 'commandType',
+                             'enabled', 'ephemeral', 'requiredPermission', 'cooldownSeconds',
+                             'responseText', 'useEmbed', 'embedTitle', 'embedDescription',
+                             'embedColorHex', 'embedFooter', 'options', 'syncedToDiscord',
+                             'discordCommandId', 'createdAt', 'updatedAt'
+                           ]) &&
+                           isValidBotCommand(incoming(), userId, botId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(botId) &&
+                           isValidId(commandId) &&
+                           isValidBotCommand(incoming(), userId, botId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().botId == existing().botId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'description', 'commandType', 'enabled', 'ephemeral',
+                             'requiredPermission', 'cooldownSeconds', 'responseText',
+                             'useEmbed', 'embedTitle', 'embedDescription', 'embedColorHex',
+                             'embedFooter', 'options', 'syncedToDiscord', 'discordCommandId',
+                             'updatedAt'
+                           ]);
+
+          allow delete: if isOwner(userId) && isValidId(botId) && isValidId(commandId);
+        }
+
+        match /snapshots/{snapshotId} {
+          allow get: if isOwner(userId) && isValidId(botId) && isValidId(snapshotId);
+          allow list: if isOwner(userId) && isValidId(botId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(botId) &&
+                           isValidId(snapshotId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/bots/$(botId)) &&
+                           incoming().keys().hasAll([
+                             'userId', 'botId', 'label', 'moduleCount',
+                             'commandCount', 'configJson', 'createdAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'botId', 'label', 'moduleCount',
+                             'commandCount', 'configJson', 'createdAt'
+                           ]) &&
+                           isValidConfigSnapshot(incoming(), userId, botId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(botId) && isValidId(snapshotId);
+        }
+      }
+    }
+  }
+}

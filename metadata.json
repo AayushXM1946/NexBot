@@ -1,0 +1,6 @@
+{
+  "name": "NexBot",
+  "description": "Discord Bot Studio for creating, connecting, customizing, and managing Discord bots with AI-powered command, embed, and welcome generators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
