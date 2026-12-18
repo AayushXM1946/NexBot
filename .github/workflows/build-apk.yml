@@ -52,14 +52,18 @@ jobs:
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Build Release APK (when release signing secrets are set)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
         env:
-          KEYSTORE_PATH: ${{ github.workspace }}/release-keystore.jks
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "${KEYSTORE_PATH}"
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${STORE_PASSWORD}" ] && [ -n "${KEY_PASSWORD}" ]; then
+            export KEYSTORE_PATH="${{ github.workspace }}/release-keystore.jks"
+            echo "${KEYSTORE_BASE64}" | base64 -d > "${KEYSTORE_PATH}"
+            ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          else
+            echo "Release signing secrets not configured; skipping release APK."
+          fi
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -70,10 +74,9 @@ jobs:
           retention-days: 30
 
       - name: Upload Release APK (if built)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: nexbot-release-apk
           path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
+          if-no-files-found: ignore
           retention-days: 30
